@@ -1,0 +1,330 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>WebSocket Chat</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+
+        body {
+            background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%);
+            color: #e6e6e6;
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+        }
+
+        .container {
+            width: 100%;
+            max-width: 800px;
+            background: rgba(30, 30, 46, 0.8);
+            backdrop-filter: blur(10px);
+            border-radius: 20px;
+            overflow: hidden;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.3);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        .header {
+            background: rgba(23, 23, 37, 0.95);
+            padding: 20px;
+            text-align: center;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+            position: relative;
+        }
+
+        .header h1 {
+            font-size: 28px;
+            font-weight: 600;
+            margin-bottom: 5px;
+            background: linear-gradient(90deg, #7e22ce 0%, #3b82f6 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        .status {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 10px;
+            font-size: 14px;
+            margin-top: 5px;
+        }
+
+        .status-indicator {
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            background: #7e22ce;
+            animation: pulse 2s infinite;
+        }
+
+        @keyframes pulse {
+            0% { opacity: 0.5; }
+            50% { opacity: 1; }
+            100% { opacity: 0.5; }
+        }
+
+        .chat-container {
+            padding: 20px;
+            height: 400px;
+            overflow-y: auto;
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+        }
+
+        .message {
+            max-width: 80%;
+            padding: 12px 16px;
+            border-radius: 18px;
+            line-height: 1.4;
+            position: relative;
+            animation: fadeIn 0.3s ease;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .received {
+            background: rgba(79, 70, 229, 0.15);
+            border: 1px solid rgba(99, 102, 241, 0.3);
+            align-self: flex-start;
+            border-bottom-left-radius: 5px;
+        }
+
+        .sent {
+            background: rgba(126, 34, 206, 0.15);
+            border: 1px solid rgba(126, 34, 206, 0.3);
+            align-self: flex-end;
+            border-bottom-right-radius: 5px;
+        }
+
+        .system {
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            align-self: center;
+            text-align: center;
+            font-style: italic;
+            font-size: 0.9em;
+        }
+
+        .input-area {
+            display: flex;
+            padding: 20px;
+            background: rgba(23, 23, 37, 0.95);
+            border-top: 1px solid rgba(255, 255, 255, 0.1);
+            gap: 10px;
+        }
+
+        #text {
+            flex: 1;
+            padding: 15px 20px;
+            border: none;
+            border-radius: 50px;
+            background: rgba(255, 255, 255, 0.07);
+            color: white;
+            font-size: 16px;
+            outline: none;
+            transition: all 0.3s ease;
+        }
+
+        #text:focus {
+            background: rgba(255, 255, 255, 0.1);
+            box-shadow: 0 0 0 2px rgba(99, 102, 241, 0.5);
+        }
+
+        #text::placeholder {
+            color: rgba(255, 255, 255, 0.5);
+        }
+
+        #btn {
+            padding: 15px 25px;
+            border: none;
+            border-radius: 50px;
+            background: linear-gradient(90deg, #7e22ce 0%, #3b82f6 100%);
+            color: white;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        #btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(79, 70, 229, 0.4);
+        }
+
+        #btn:active {
+            transform: translateY(0);
+        }
+
+        .connection-info {
+            text-align: center;
+            padding: 10px 20px;
+            font-size: 12px;
+            color: rgba(255, 255, 255, 0.6);
+            background: rgba(0, 0, 0, 0.2);
+        }
+
+        /* Scrollbar styling */
+        .chat-container::-webkit-scrollbar {
+            width: 8px;
+        }
+
+        .chat-container::-webkit-scrollbar-track {
+            background: rgba(0, 0, 0, 0.1);
+            border-radius: 4px;
+        }
+
+        .chat-container::-webkit-scrollbar-thumb {
+            background: rgba(79, 70, 229, 0.5);
+            border-radius: 4px;
+        }
+
+        .chat-container::-webkit-scrollbar-thumb:hover {
+            background: rgba(79, 70, 229, 0.7);
+        }
+
+        /* Responsive design */
+        @media (max-width: 600px) {
+            .container {
+                border-radius: 15px;
+            }
+
+            .header h1 {
+                font-size: 24px;
+            }
+
+            .message {
+                max-width: 90%;
+            }
+
+            .input-area {
+                flex-direction: column;
+            }
+
+            #btn {
+                width: 100%;
+                justify-content: center;
+            }
+        }
+    </style>
+</head>
+<body>
+<div class="container">
+    <div class="header">
+        <h1><i class="fas fa-comments"></i> WebSocket Chat</h1>
+        <div class="status">
+            <div class="status-indicator"></div>
+            <span id="status-text">Connecting to server...</span>
+        </div>
+    </div>
+
+    <div class="chat-container" id="message"></div>
+
+    <div class="input-area">
+        <input type="text" id="text" placeholder="Type your message here...">
+        <button id="btn" onclick="send()">
+            <i class="fas fa-paper-plane"></i> Send
+        </button>
+    </div>
+
+    <div class="connection-info">
+        Connected to: <span id="url-display">ws://${window.location.host}/test</span>
+    </div>
+</div>
+
+<script>
+    var websocket = null;
+    var local = window.location;
+    var url = "ws://"+local.host+"/test";
+
+    // Update URL display
+    document.getElementById("url-display").textContent = url;
+
+    if("WebSocket" in window){
+        websocket = new WebSocket(url);
+    }else{
+        alert("This browser doesn't support WebSocket");
+    }
+
+    websocket.onopen = function (event) {
+        addMessage("connection", "Connected to server successfully");
+        document.getElementById("status-text").textContent = "Connected to server";
+        document.querySelector(".status-indicator").style.background = "#10b981";
+    }
+
+    websocket.onmessage = function (event) {
+        addMessage("received", event.data);
+    }
+
+    websocket.onclose = function (event) {
+        addMessage("connection", "Connection closed");
+        document.getElementById("status-text").textContent = "Disconnected";
+        document.querySelector(".status-indicator").style.background = "#ef4444";
+    }
+
+    websocket.onerror = function (event) {
+        addMessage("connection", "Error occurred in connection");
+        document.getElementById("status-text").textContent = "Connection error";
+        document.querySelector(".status-indicator").style.background = "#ef4444";
+    }
+
+    window.onbeforeunload = function (){
+        websocket.close();
+    }
+
+    function send(){
+        var message = document.getElementById("text").value;
+        if (message.trim() !== "") {
+            websocket.send(message);
+            addMessage("sent", message);
+            document.getElementById("text").value = "";
+        }
+    }
+
+    function addMessage(type, content) {
+        const messageDiv = document.createElement("div");
+        messageDiv.classList.add("message");
+
+        if (type === "sent") {
+            messageDiv.classList.add("sent");
+            messageDiv.innerHTML = `<div>${content}</div>`;
+        } else if (type === "received") {
+            messageDiv.classList.add("received");
+            messageDiv.innerHTML = `<div>${content}</div>`;
+        } else {
+            messageDiv.classList.add("system");
+            messageDiv.innerHTML = `<div><i class="fas fa-info-circle"></i> ${content}</div>`;
+        }
+
+        document.getElementById("message").appendChild(messageDiv);
+
+        // Scroll to bottom
+        const chatContainer = document.getElementById("message");
+        chatContainer.scrollTop = chatContainer.scrollHeight;
+    }
+
+    // Allow sending message with Enter key
+    document.getElementById("text").addEventListener("keypress", function(e) {
+        if (e.key === "Enter") {
+            send();
+        }
+    });
+</script>
+</body>
+</html>
